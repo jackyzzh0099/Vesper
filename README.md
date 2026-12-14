@@ -1,6 +1,8 @@
 <img src="docs/vesper.svg" width="100%" alt="暮序 Vesper · 离开时渐暗，回来时渐亮。">
 
-# 暮序 Vesper · Windows 11 笔记本自动亮度调节
+# 暮序 Vesper · Windows 11 笔记本 OLED 护屏与自动调光
+
+用 OLED 笔记本写代码，离开座位后，任务栏和编辑器还会停在原处。暮序可以在系统关屏前先调低内屏亮度，缩短静态画面高亮显示的时间。它不能保证避免烧屏，建议保留系统的自动关屏和厂商的 OLED 保护功能。
 
 离开桌面去接一杯水，屏幕慢慢暗下来。回来碰一下触控板，亮度就恢复。看全屏电影时，哪怕很久没碰鼠标，暮序也会暂停闲置调暗。
 
@@ -65,6 +67,8 @@ Set-Location Vesper
 [调光算法](model.hpp) · [WMI 读写](panel.hpp) · [电源与输入处理](main.cpp) · [界面绘制](appearance.inl)
 
 ## English
+
+For OLED laptops, idle dimming reduces the time static content stays bright before the display turns off. Keep your normal screen timeout and panel protection enabled. Dimming cannot guarantee prevention of burn-in.
 
 **Vesper is a portable Windows 11 screen dimmer for laptop displays.** It lowers real display brightness after inactivity and fades back in on input. Set separate dimming and recovery speeds, pause idle dimming during fullscreen games or videos, and optionally start in the system tray at sign-in.
 
