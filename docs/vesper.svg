@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 316" width="1200" height="316" role="img" aria-label="暮序 Vesper">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#242444"/><stop offset=".68" stop-color="#b080ad"/><stop offset="1" stop-color="#ffb080"/>
+    </linearGradient>
+    <linearGradient id="veil">
+      <stop stop-color="#191a2c"/><stop offset=".36" stop-color="#191a2c" stop-opacity=".91"/><stop offset=".74" stop-color="#191a2c" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow"><stop stop-color="#ffae80"/><stop offset="1" stop-color="#ffae80" stop-opacity="0"/></radialGradient>
+    <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff8d9"/><stop offset="1" stop-color="#ffbd87"/></linearGradient>
+    <clipPath id="edge"><rect width="1200" height="316" rx="24"/></clipPath>
+  </defs>
+  <g clip-path="url(#edge)">
+    <rect width="1200" height="316" fill="url(#sky)"/>
+    <ellipse cx="930" cy="193" rx="355" ry="239" fill="url(#glow)"/>
+    <g fill="#fff6e6">
+      <circle cx="726" cy="37" r="1.5"/><circle cx="830" cy="90" r="1"/><circle cx="1118" cy="74" r="1.4"/><circle cx="669" cy="87" r="1"/><circle cx="533" cy="60" r="1.2"/><circle cx="1003" cy="45" r="1"/><circle cx="1072" cy="111" r="1"/><circle cx="1166" cy="29" r="1"/>
+      <path d="M790 47l1.5 6 6 1.5-6 1.5-1.5 6-1.5-6-6-1.5 6-1.5z"/>
+    </g>
+    <circle cx="930" cy="177" r="69" fill="url(#sun)"/>
+    <path fill="#986590" d="M0 147L518 89 642 131 671 123 740 158 781 160 850 192 946 212 1003 180 1049 176 1158 111 1200 122V316H0Z"/>
+    <path fill="#68538e" d="M0 162L440 99 582 119 624 147 701 156 765 188 830 201 900 226 975 211 1084 162 1134 168 1200 137V316H0Z"/>
+    <path fill="#433c72" d="M0 139Q361 53 670 178T1060 213L1149 177 1200 168V316H0Z"/>
+    <path fill="#242440" d="M0 169Q500 134 810 264Q1003 325 1200 206V316H0Z"/>
+    <rect width="1200" height="316" fill="url(#veil)"/>
+    <g font-family="Segoe UI,Arial,sans-serif">
+      <text x="69" y="91" fill="#cec2ff" font-size="24" letter-spacing="8">暮序</text>
+      <text x="63" y="190" fill="#faf7ff" font-size="102" font-weight="600" letter-spacing="-4">Vesper</text>
+      <text x="71" y="251" fill="#e0d9ed" font-size="23" letter-spacing="1">离开时渐暗，回来时渐亮。</text>
+    </g>
+  </g>
+</svg>

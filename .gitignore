@@ -1,0 +1,14 @@
+*.exe
+*.o
+*.zip
+*.log
+*.tmp
+*.pdb
+.vs/
+.vscode/
+build/
+out/
+.env
+.env.*
+Thumbs.db
+Desktop.ini

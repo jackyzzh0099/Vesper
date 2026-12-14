@@ -1,0 +1,17 @@
+$ErrorActionPreference='Stop'
+Set-Location -LiteralPath $PSScriptRoot
+g++ -O2 -static icon.cpp -o icon.exe
+if($LASTEXITCODE){throw "icon build failed"}
+.\icon.exe
+if($LASTEXITCODE){throw "icon export failed"}
+windres light.rc -O coff -o light.o
+if($LASTEXITCODE){throw 'windres failed'}
+g++ -std=c++20 -O2 -Wall -Wextra -static -s tests.cpp -o tests.exe -lwbemuuid -lole32 -loleaut32 -luuid
+if($LASTEXITCODE){throw 'tests build failed'}
+.\tests.exe
+if($LASTEXITCODE){throw 'tests failed'}
+g++ -std=c++20 -Os -Wall -Wextra -ffunction-sections -fdata-sections -static -s -municode -mwindows main.cpp light.o '-Wl,--gc-sections' -o Vesper.exe -lwbemuuid -lole32 -loleaut32 -ldwmapi -lwtsapi32 -lpowrprof -lshell32 -ladvapi32 -luuid -lgdi32 -lcomctl32
+if($LASTEXITCODE){throw 'build failed'}
+Get-Item Vesper.exe | Select-Object FullName,Length
+
+# g++ -std=c++20 -Os -Wall -Wextra -ffunction-sections -fdata-sections -static -s diagnose.cpp -o diagnose.exe -lwbemuuid -lole32 -loleaut32 -ldwmapi -lwtsapi32 -lpowrprof -lshell32 -ladvapi32 -luuid -lgdi32 -lcomctl32 -DUNICODE

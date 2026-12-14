@@ -1,0 +1,75 @@
+<img src="docs/vesper.svg" width="100%" alt="暮序 Vesper · 离开时渐暗，回来时渐亮。">
+
+# 暮序 Vesper · Windows 11 笔记本自动亮度调节
+
+离开桌面去接一杯水，屏幕慢慢暗下来。回来碰一下触控板，亮度就恢复。看全屏电影时，哪怕很久没碰鼠标，暮序也会暂停闲置调暗。
+
+**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.0/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v0.1.0)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
+
+**约 694 KiB** 的单文件程序，原生 C++20 编写。免安装，无广告，无需联网。通过 Windows WMI 调整内屏真实亮度，不叠加黑色遮罩。
+
+> 首个公开预览版，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
+
+<p align="center"><img src="preview.png" width="570" alt="暮序深色设置页，可设置闲置时间、目标亮度、渐暗与恢复速度、自动亮度补偿及开机自启动"></p>
+
+## 让屏幕跟上你的节奏
+
+| 你想解决的问题 | 暮序怎么做 |
+| --- | --- |
+| 人走开了，屏幕还一直亮着 | 自定义等待时间和目标亮度。比如闲置 60 秒后渐暗到 10%，原本更暗时不会调亮。 |
+| 一动鼠标，屏幕突然亮得刺眼 | 调暗和恢复速度独立设置。过渡中检测到输入，会从当前亮度平滑反向恢复。 |
+| 看视频、打游戏时不想被打断 | 检测全屏窗口、游戏及演示状态，暂停自身的闲置计时。支持键鼠、触控板和兼容的 HID 手柄输入。 |
+| 笔记本随环境光调节后总是偏亮 | 保留 Windows 自动亮度开关，用负值尝试降低亮度。补偿曲线保留 0% 和 100% 两端。 |
+| 想保留系统自己的关屏和睡眠策略 | 关闭窗口后驻留系统托盘，可选登录自启动。暮序不修改电源计划，也不会阻止 Windows 正常关屏。 |
+
+## 用 5 秒试试看
+
+1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.0/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
+2. 在普通桌面打开 **闲置调暗**，把等待时间填为 **5 秒**，调暗至 **20%**，速度都选 **舒适**，点击 **应用设置**。测试前请确保当前亮度高于 20%。
+3. 启动保护期结束后，松开键鼠等待渐暗，再移动鼠标。满意后把等待时间改成 60 秒或 600 秒。
+4. 点窗口右上角的 × 收到托盘。要停止调光，右键托盘里的落日图标，选择 **彻底退出**。
+
+从 70% 调到 10% 时，「舒适」档理论上约需 **3 秒**，恢复只需 **0.3 秒**。实际速度与平滑程度取决于面板档位和驱动响应。
+
+## 常见问题
+
+**开启自动亮度后还是太亮，怎么调？**
+
+确保 Windows 已开启随环境光自动调节亮度。单独打开「自动亮度补偿」，先试 **−0.2**。暮序根据读到的亮度计算补偿，不能直接取得系统内部的原始目标值。手动调整也可能被再次补偿。如果亮度反复变化，请关闭此功能。
+
+**为什么一直没有变暗？**
+
+先看窗口顶部的运行状态。全屏应用、持续上报输入的手柄、其他调光软件或系统正在调暗，都可能让暮序暂停。检测到 Lumos 进程时，暮序会主动让出控制权。
+
+**锁屏、长时间关屏或突然重启后会怎样？**
+
+收到系统调暗、熄屏、锁屏、挂起或关机通知时，暮序停止发起新的调光请求。重新亮屏后先等待约 5 秒，再检查内屏。正常退出时，只有亮度仍与暮序的记录匹配，才尝试还原。异常中断后，下次启动会核对屏幕标识和亮度再尝试恢复。
+
+**目前验证到了哪一步？**
+
+在 ROG Zephyrus G16 上，实测补偿和正常退出为 **67% → 64% → 67%**。调光核心也通过了进程被强制结束后重新启动的恢复测试。另有 10,000 组模拟场景。实际长时间关屏、整机异常重启、完整闲置触发流程和不同手柄兼容性仍待更多验证。详见[使用说明与测试记录](使用说明.md)。
+
+## 从源码构建
+
+在 Windows 11 x64 上准备 PowerShell 7、MinGW-w64 GCC 14 和 windres。克隆仓库后运行以下命令。
+
+```powershell
+git clone https://github.com/jackyzzh0099/Vesper.git
+Set-Location Vesper
+.\build.ps1
+.\tests.exe --probe
+```
+
+构建脚本会生成图标、运行逻辑测试，并输出 Vesper.exe。最后一条命令只读检查内屏。带有 `-test.ps1` 后缀的硬件测试脚本会实际改变亮度，日常使用无需运行。
+
+[调光算法](model.hpp) · [WMI 读写](panel.hpp) · [电源与输入处理](main.cpp) · [界面绘制](appearance.inl)
+
+## English
+
+**Vesper is a portable Windows 11 screen dimmer for laptop displays.** It lowers real display brightness after inactivity and fades back in on input. Set separate dimming and recovery speeds, pause idle dimming during fullscreen games or videos, and optionally start in the system tray at sign-in.
+
+[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.0/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
+
+This preview uses native C++ and WMI with no screen overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
+
+遇到兼容性问题，欢迎在 [Issues](https://github.com/jackyzzh0099/Vesper/issues) 留下笔记本型号、Windows 版本、供电状态和复现步骤。请勿上传序列号或包含个人信息的完整系统日志。
