@@ -112,115 +112,7 @@ void invalidateGate(){
 }
 
 
-DWORD WINAPI run(LPVOID){
-    HRESULT hr=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
-    if(FAILED(hr)){failed=true;status=L"系统接口不可用，请重新启动暮序";return 1;}
-    {
-    Panel p;Model m;Record rec{};
-    bool pending=load(L"Pending",rec),wasSafe=false,als=false,blocked=true;
-    Tick nextCheck=0,nextRead=0,nextFull=0,nextPower=0,lastTick=0,quiet=0;
-    bool fs=false,unstable=false;
-    Tick changeWindow=0;
-    int interruptions=0;
-    DWORD delay=0;
-    unsigned seen=0;
-    for(;;){
-        WaitForSingleObject(wake,delay);delay=500;
-        Tick now=clockMs();
-        bool quit=exiting.load();
-        Settings s;Gate g;unsigned generation;
-        {Lock lock;s=cfg;g=gate;generation=epoch;}
-        if(quit){s.idle=s.compensate=0;if(!pending)break;}
-        if(unstable&&!quit){
-            status=L"多次检测到外部调光 · 已暂停，请关闭两项功能后重新启用";
-            if(s.idle||s.compensate)continue;
-            unstable=false;interruptions=0;
-        }
-        if(failed){status=L"调光已停止 · 设备或恢复记录异常，请退出后检查";if(quit)break;continue;}
-        if(!s.idle&&!s.compensate&&!pending){
-            status=L"待机 · 亮度由 Windows 管理";p.reset();m={};wasSafe=false;delay=3000;continue;
-        }
-        if(seen!=generation|| (lastTick&&now-lastTick>4000)){
-            seen=generation;wasSafe=false;nextCheck=0;nextPower=0;
-            if(lastTick&&now-lastTick>4000)quiet=now+5000;
-        }
-        lastTick=now;
-        if(now>=nextCheck||quit){blocked=conflict();nextCheck=now+3000;}
-        g.conflict=blocked;
-        if(!g.safe(now)||now<quiet||!desktop()){
-            status=blocked?L"已暂停 · 检测到 Lumos 或无法确认进程状态":L"已暂停 · 等待本地屏幕稳定";
-            p.reset();wasSafe=false;if(quit)break;
-            delay=1500;continue;
-        }
-        if(!wasSafe){
-            if(!p.connect()){p.reset();status=L"未找到唯一可控的内屏 · 正在等待";delay=3000;if(quit)break;continue;}
-            m={};wasSafe=true;nextRead=nextFull=0;
-            if(epoch!=generation)continue;
-        }
-        if(now>=nextPower){als=adaptive();nextPower=now+5000;}
-        if(s.idle&&now>=nextFull){fs=full();nextFull=now+600;}
-        if(!s.idle)fs=false;
-        Tick idle=idleTime(now);
-        if(now>=nextRead||quit){
-            int b=p.read();
-            if(b<0){failed=true;continue;}
-            if(m.last<0&&pending){
-                if(rec.panel!=p.id){status=L"屏幕标识变化 · 暂停恢复";wasSafe=false;if(quit)break;continue;}
-                if(rec.matches(p.id,b)){m.base=rec.base;m.last=b;m.active=now;}
-                else {pending=false;clearRecord();}
-            }
-            if(m.last>=0&&m.last!=b){
-                // External changes supersede our record. Avoid chasing a changing ALS target.
-                if(pending){
-                    clearRecord();pending=false;
-                    if(now-changeWindow>30000){changeWindow=now;interruptions=0;}
-                    if(++interruptions>=3)unstable=true;
-                }
-                quiet=now+1200;
-                m.observe(b,now);nextRead=0;
-                if(quit)break;
-                continue;
-            }
-            m.observe(b,now);nextRead=now+(s.compensate?900:1800);
-        }
-        int target=m.target(s,now,idle,fs,als);
-        bool dim=s.idle&&!fs&&idle>=1000ULL*s.seconds&&now-m.active>=1000ULL*s.seconds;
-        status=dim?L"闲置调暗中 · 输入后恢复":fs?L"全屏保护 · 暂停闲置计时":
-            s.compensate&&!als?L"自动亮度未开启 · 补偿已暂停":L"运行中 · 正在管理内屏亮度";
-        delay=dim?40:400;
-        if(target==m.last){
-            m.motion={};
-            if(pending&&m.base==m.last){clearRecord();pending=false;}
-            if(quit)break;
-            continue;
-        }
-        delay=16;
-        int b=quit?target:m.motion.step(m.last,target,now,s);
-        if(b==m.last)continue;
-        if(epoch!=generation||(!quit&&exiting)||!desktop())continue;
-        if(dim&&(idleTime(clockMs())<1000ULL*s.seconds||full())){nextFull=0;continue;}
-        if(clockMs()-now>250) {nextRead=0;continue;}
-        int actual=p.read();
-        if(actual!=m.last){nextRead=0;if(actual<0)failed=true;continue;}
-        if(!pending&&conflict()){nextCheck=0;continue;}
-        if(dim&&idleTime(clockMs())<1000ULL*s.seconds)continue;
-        rec={p.id,m.base,m.last,b};
-        if(!save(L"Pending",rec)){failed=true;continue;}
-        pending=true;
-        if(epoch!=generation||(!quit&&exiting)||clockMs()-now>300)continue;
-        if(!p.set(b)){failed=true;continue;}
-        m.last=b;nextRead=clockMs()+300;
-        if(b==m.base){
-            if(epoch==generation&&p.read()==b){clearRecord();pending=false;}
-            else if(quit)break;
-        }
-        if(quit)break;
-    }
-    }
-    CoUninitialize();PostMessageW(win,doneMsg,0,0);return 0;
-}
-
-
+#include "worker.inl"
 #include <vector>
 #include <map>
 #include <cwctype>
@@ -300,7 +192,14 @@ void finish(){
 void gameInput(HRAWINPUT h){
     alignas(RAWINPUT) BYTE buf[8192];UINT len=sizeof buf;
     if(GetRawInputData(h,RID_INPUT,buf,&len,sizeof(RAWINPUTHEADER))==UINT(-1))return;
-    auto r=(RAWINPUT*)buf;if(r->header.dwType!=RIM_TYPEHID)return;
+    auto r=(RAWINPUT*)buf;
+    if(r->header.dwType==RIM_TYPEKEYBOARD||r->header.dwType==RIM_TYPEMOUSE){
+        // No keys or coordinates are retained. Coalesce high-rate mouse reports.
+        auto now=clockMs();
+        if(now-activity.load()>=100){activity=now;SetEvent(wake);}
+        return;
+    }
+    if(r->header.dwType!=RIM_TYPEHID)return;
     auto& hid=r->data.hid;auto n=hid.dwSizeHid;
     if(!n||n>4096||!hid.dwCount)return;
     static std::map<HANDLE,std::vector<BYTE>> cache;
@@ -411,6 +310,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     powerHooks[2]=RegisterPowerSettingNotification(win,&GUID_ACDC_POWER_SOURCE,0);
     RAWINPUTDEVICE hid[]={{1,4,RIDEV_INPUTSINK,win},{1,5,RIDEV_INPUTSINK,win},{1,8,RIDEV_INPUTSINK,win}};
     notifications=powerHooks[0]&&powerHooks[1]&&WTSRegisterSessionNotification(win,NOTIFY_FOR_THIS_SESSION)&&RegisterRawInputDevices(hid,3,sizeof *hid);
+    RAWINPUTDEVICE input[]={{1,2,RIDEV_INPUTSINK,win},{1,6,RIDEV_INPUTSINK,win}};
+    RegisterRawInputDevices(input,2,sizeof *input); // GetLastInputInfo remains available as fallback.
     if(notifications&&!preview)worker=CreateThread(nullptr,0,run,nullptr,0,nullptr);
     if(!worker&&!preview)status=L"无法注册系统通知或启动后台 · 调光已停用";
     if(preview)EnableWindow(apply,FALSE);

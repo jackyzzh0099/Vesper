@@ -58,3 +58,18 @@ struct Record{
         return id==panel&&base>=0&&base<=100&&(b==before||b==after);
     }
 };
+
+// A provider may still return the previous step after a successful WMI call.
+// Never use an unconfirmed sample as the next user brightness.
+struct Readback {
+    int candidate=-1;
+    Tick since=0;
+    enum Result {same, wait, previous, external};
+    Result check(const Record& rec,int expected,int actual,Tick now){
+        if(actual==expected){candidate=-1;return same;}
+        if(actual!=candidate){candidate=actual;since=now;return wait;}
+        if(now-since<220)return wait;
+        candidate=-1;
+        return actual==rec.before && expected==rec.after ? previous : external;
+    }
+};

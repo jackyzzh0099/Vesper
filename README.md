@@ -4,13 +4,19 @@
 
 离开桌面去接一杯水，屏幕慢慢暗下来。回来碰一下触控板，亮度就恢复。看全屏电影时，哪怕很久没碰鼠标，暮序也会暂停闲置调暗。
 
-**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.0/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v0.1.0)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
+**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.1/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v0.1.1)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
 
 **约 694 KiB** 的单文件程序，原生 C++20 编写。免安装，无广告，无需联网。通过 Windows WMI 调整内屏真实亮度，不叠加黑色遮罩。
 
-> 首个公开预览版，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
+> v0.1.1 预览版，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
 
 <p align="center"><img src="preview.png" width="570" alt="暮序深色设置页，可设置闲置时间、目标亮度、渐暗与恢复速度、自动亮度补偿及开机自启动"></p>
+
+## v0.1.1 · 修复输入后仍停在低亮度的问题
+
+如果你正在使用 v0.1.0，请先从托盘彻底退出旧版，再用新包中的 Vesper.exe 覆盖原文件。设置和登录启动项会保留。若屏幕已卡在暗值且没有恢复记录，请先手动调回舒适亮度。
+
+新版会复查短暂不一致的读数，在设备读写失败时等待重连，并检查恢复指令是否真的生效。键盘和鼠标输入可直接唤醒调光线程。原有的关屏、锁屏和全屏保护仍然保留。
 
 ## 让屏幕跟上你的节奏
 
@@ -24,7 +30,7 @@
 
 ## 用 5 秒试试看
 
-1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.0/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
+1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.1/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
 2. 在普通桌面打开 **闲置调暗**，把等待时间填为 **5 秒**，调暗至 **20%**，速度都选 **舒适**，点击 **应用设置**。测试前请确保当前亮度高于 20%。
 3. 启动保护期结束后，松开键鼠等待渐暗，再移动鼠标。满意后把等待时间改成 60 秒或 600 秒。
 4. 点窗口右上角的 × 收到托盘。要停止调光，右键托盘里的落日图标，选择 **彻底退出**。
@@ -62,14 +68,14 @@ Set-Location Vesper
 
 构建脚本会生成图标、运行逻辑测试，并输出 Vesper.exe。最后一条命令只读检查内屏。带有 `-test.ps1` 后缀的硬件测试脚本会实际改变亮度，日常使用无需运行。
 
-[调光算法](model.hpp) · [WMI 读写](panel.hpp) · [电源与输入处理](main.cpp) · [界面绘制](appearance.inl)
+[亮度恢复与重试](worker.inl) · [调光算法](model.hpp) · [WMI 读写](panel.hpp) · [电源与输入处理](main.cpp) · [界面绘制](appearance.inl)
 
 ## English
 
 **Vesper is a portable Windows 11 screen dimmer for laptop displays.** It lowers real display brightness after inactivity and fades back in on input. Set separate dimming and recovery speeds, pause idle dimming during fullscreen games or videos, and optionally start in the system tray at sign-in.
 
-[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.0/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
+[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.1/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
 
-This preview uses native C++ and WMI with no screen overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
+Version 0.1.1 fixes a recovery issue that could leave the display dim after input. This preview uses native C++ and WMI with no screen overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
 
 遇到兼容性问题，欢迎在 [Issues](https://github.com/jackyzzh0099/Vesper/issues) 留下笔记本型号、Windows 版本、供电状态和复现步骤。请勿上传序列号或包含个人信息的完整系统日志。
