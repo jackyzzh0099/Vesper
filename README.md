@@ -6,13 +6,19 @@
 
 离开桌面去接一杯水，屏幕慢慢暗下来。回来碰一下触控板，亮度就恢复。看全屏电影时，哪怕很久没碰鼠标，暮序也会暂停闲置调暗。
 
-**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.1/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v0.1.1)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
+**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v1.0)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
 
 **约 694 KiB** 的单文件程序，原生 C++20 编写。免安装，无广告，无需联网。通过 Windows WMI 调整内屏真实亮度，不叠加黑色遮罩。
 
-> v0.1.1 预览版，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
+> v1.0，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
 
 <p align="center"><img src="preview.png" width="570" alt="暮序深色设置页，可设置闲置时间、目标亮度、渐暗与恢复速度、自动亮度补偿及开机自启动"></p>
+
+## v1.0 · 最大化窗口与全屏播放
+
+浏览器最大化、网页内播放时继续正常计时。进入全屏视频或无边框全屏游戏时暂停闲置调暗。退出全屏后重新计时。独占 Direct3D 和 Windows 演示模式也会暂停调暗。其他显示器检查屏幕中心的可见窗口，特殊覆盖层、自绘边框和跨屏窗口可能影响识别。不会截屏或读取网页内容。
+
+升级前请从托盘彻底退出旧版，解压后覆盖原位置的程序和说明，原有设置及登录启动项会保留。
 
 ## v0.1.1 · 修复输入后仍停在低亮度的问题
 
@@ -32,7 +38,7 @@
 
 ## 用 5 秒试试看
 
-1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.1/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
+1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
 2. 在普通桌面打开 **闲置调暗**，把等待时间填为 **5 秒**，调暗至 **20%**，速度都选 **舒适**，点击 **应用设置**。测试前请确保当前亮度高于 20%。
 3. 启动保护期结束后，松开键鼠等待渐暗，再移动鼠标。满意后把等待时间改成 60 秒或 600 秒。
 4. 点窗口右上角的 × 收到托盘。要停止调光，右键托盘里的落日图标，选择 **彻底退出**。
@@ -78,8 +84,8 @@ For OLED laptops, idle dimming reduces the time static content stays bright befo
 
 **Vesper is a portable Windows 11 screen dimmer for laptop displays.** It lowers real display brightness after inactivity and fades back in on input. Set separate dimming and recovery speeds, pause idle dimming during fullscreen games or videos, and optionally start in the system tray at sign-in.
 
-[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v0.1.1/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
+[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
 
-Version 0.1.1 fixes a recovery issue that could leave the display dim after input. This preview uses native C++ and WMI with no screen overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
+Version 1.0 distinguishes ordinary maximized windows from fullscreen content. Vesper uses native C++ and WMI with no screen overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
 
 遇到兼容性问题，欢迎在 [Issues](https://github.com/jackyzzh0099/Vesper/issues) 留下笔记本型号、Windows 版本、供电状态和复现步骤。请勿上传序列号或包含个人信息的完整系统日志。

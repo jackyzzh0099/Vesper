@@ -2,6 +2,8 @@
 #include <windows.h>
 #include "panel.hpp"
 #include "model.hpp"
+#include "fullscreen.hpp"
+
 #include <cassert>
 #include <cstdio>
 int main(int argc,char** argv){
@@ -11,6 +13,16 @@ int main(int argc,char** argv){
         if(!p.connect()){puts("WMI binding failed");return 2;}
         int value=p.read();printf("Unique active panel, WMI read=%d\n",value);return value<0;
     }
+    RECT monitor{-1920,-100,0,980},work{-1920,-100,0,932};
+    assert(!immersive(monitor,monitor,monitor,WS_OVERLAPPEDWINDOW|WS_MAXIMIZE,0,QUNS_BUSY,monitor));
+    assert(!immersive(monitor,monitor,monitor,WS_MAXIMIZE,0,QUNS_ACCEPTS_NOTIFICATIONS,monitor));
+    assert(!immersive(work,monitor,work,0,0,QUNS_BUSY,work));
+    assert(immersive(monitor,monitor,work,WS_MAXIMIZE,0,QUNS_ACCEPTS_NOTIFICATIONS,monitor));
+    assert(immersive(monitor,monitor,monitor,WS_MAXIMIZE,0,QUNS_BUSY,monitor));
+    assert(immersive(monitor,monitor,work,WS_POPUP,0,QUNS_ACCEPTS_NOTIFICATIONS,monitor));
+    assert(!immersive(monitor,monitor,work,0,WS_EX_TRANSPARENT,QUNS_BUSY,monitor));
+    assert(immersive(monitor,monitor,work,WS_OVERLAPPEDWINDOW,0,QUNS_RUNNING_D3D_FULL_SCREEN,monitor));
+    puts("PASS: fullscreen classification, hidden taskbar, negative monitor, overlays");
     Settings s;
     assert(s.valid());
     for(int k=-20;k<=20;k++){

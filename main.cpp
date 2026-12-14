@@ -14,6 +14,7 @@
 #include <atomic>
 #include <cstdio>
 #include "model.hpp"
+#include "fullscreen.hpp"
 #include "panel.hpp"
 
 constexpr auto key=L"Software\\Vesper",runKey=L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
@@ -67,30 +68,42 @@ bool adaptive(){
     auto r=get(nullptr,plan,&GUID_VIDEO_SUBGROUP,&GUID_VIDEO_ADAPTIVE_DISPLAY_BRIGHTNESS,&value);
     LocalFree(plan);return !r&&value==1;
 }
-bool fullWindow(HWND h){
+bool fullWindow(HWND h,QUERY_USER_NOTIFICATION_STATE state=QUNS_ACCEPTS_NOTIFICATIONS){
     if(!h||!IsWindowVisible(h)||IsIconic(h)||h==GetShellWindow()||h==GetDesktopWindow()||h==win)return false;
     wchar_t c[96]{};GetClassNameW(h,c,96);
-    if(!wcscmp(c,L"WorkerW")||!wcscmp(c,L"Progman")||!wcscmp(c,L"Shell_TrayWnd"))return false;
-    DWORD hidden=0;DwmGetWindowAttribute(h,DWMWA_CLOAKED,&hidden,sizeof hidden);
-    auto ex=GetWindowLongPtrW(h,GWL_EXSTYLE);
-    if(hidden||(ex&WS_EX_TRANSPARENT)||((ex&WS_EX_NOACTIVATE)&&(ex&WS_EX_TOOLWINDOW)))return false;
-    auto style=GetWindowLongPtrW(h,GWL_STYLE);
-    if((style&WS_CAPTION)==WS_CAPTION && !(style&WS_POPUP) && h!=GetForegroundWindow())return false;
-    RECT r{};MONITORINFO mi{};mi.cbSize=sizeof mi;
-    if(!GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi))return false;
-    if(FAILED(DwmGetWindowAttribute(h,DWMWA_EXTENDED_FRAME_BOUNDS,&r,sizeof r))&&!GetWindowRect(h,&r))return false;
-    auto m=mi.rcMonitor;
-    return r.left<=m.left+2&&r.top<=m.top+2&&r.right>=m.right-2&&r.bottom>=m.bottom-2;
+    if(!wcscmp(c,L"WorkerW")||!wcscmp(c,L"Progman")||!wcscmp(c,L"Shell_TrayWnd")||!wcscmp(c,L"Shell_SecondaryTrayWnd"))return false;
+    DWORD hidden=0;
+    if(SUCCEEDED(DwmGetWindowAttribute(h,DWMWA_CLOAKED,&hidden,sizeof hidden))&&hidden)return false;
+    RECT client{},outer{};POINT origin{};
+    MONITORINFO mi{};mi.cbSize=sizeof mi;
+    if(!GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONULL),&mi)||
+       !GetWindowRect(h,&outer)||!GetClientRect(h,&client)||!ClientToScreen(h,&origin))return false;
+    OffsetRect(&client,origin.x,origin.y);
+    return immersive(client,mi.rcMonitor,mi.rcWork,GetWindowLongW(h,GWL_STYLE),
+                     GetWindowLongW(h,GWL_EXSTYLE),state,outer);
 }
 bool full(){
-    QUERY_USER_NOTIFICATION_STATE q{};
-    if(SUCCEEDED(SHQueryUserNotificationState(&q))&&(q==QUNS_RUNNING_D3D_FULL_SCREEN||q==QUNS_PRESENTATION_MODE))return true;
-    bool result=false;
-    EnumWindows([](HWND h,LPARAM p)->BOOL{
-        if(!fullWindow(h))return TRUE;
-        *reinterpret_cast<bool*>(p)=true;return FALSE;
-    },(LPARAM)&result);
-    return result;
+    QUERY_USER_NOTIFICATION_STATE q=QUNS_ACCEPTS_NOTIFICATIONS;
+    if(FAILED(SHQueryUserNotificationState(&q)))q=QUNS_ACCEPTS_NOTIFICATIONS;
+    // Presentation is an independent reason to avoid dimming.
+    if(q==QUNS_RUNNING_D3D_FULL_SCREEN||q==QUNS_PRESENTATION_MODE)return true;
+    HWND focus=GetForegroundWindow();
+    if(fullWindow(focus,q))return true;
+    // Check the top visible application on each other display, not a hidden
+    // fullscreen window under the active desktop application.
+    struct Scan{HMONITOR active;bool found;};
+    Scan scan{MonitorFromWindow(focus,MONITOR_DEFAULTTONULL),false};
+    EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR m,HDC,LPRECT,LPARAM p)->BOOL{
+        auto& s=*reinterpret_cast<Scan*>(p);
+        if(m==s.active)return TRUE;
+        MONITORINFO mi{};mi.cbSize=sizeof mi;
+        if(!GetMonitorInfoW(m,&mi))return TRUE;
+        auto r=mi.rcMonitor;
+        HWND h=GetAncestor(WindowFromPoint({(r.left+r.right)/2,(r.top+r.bottom)/2}),GA_ROOT);
+        if(fullWindow(h)){s.found=true;return FALSE;}
+        return TRUE;
+    },reinterpret_cast<LPARAM>(&scan));
+    return scan.found;
 }
 bool desktop(){
     DWORD sid=0;
