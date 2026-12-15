@@ -6,13 +6,19 @@
 
 离开桌面去接一杯水，屏幕慢慢暗下来。回来碰一下触控板，亮度就恢复。看全屏电影时，哪怕很久没碰鼠标，暮序也会暂停闲置调暗。
 
-**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v1.0)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
+**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0.1/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v1.0.1)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
 
-**约 694 KiB** 的单文件程序，原生 C++20 编写。免安装，无广告，无需联网。通过 Windows WMI 调整内屏真实亮度，不叠加黑色遮罩。
+**约 696 KiB** 的单文件程序，原生 C++20 编写。免安装，无广告，无需联网。通过 Windows WMI 调整内屏真实亮度，不叠加黑色遮罩。
 
-> v1.0，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
+> v1.0.1，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
 
 <p align="center"><img src="preview.png" width="570" alt="暮序深色设置页，可设置闲置时间、目标亮度、渐暗与恢复速度、自动亮度补偿及开机自启动"></p>
+
+## v1.0.1 · 修复闲置调暗后反复亮屏
+
+电池状态更新、插拔电源或重复收到相同的显示状态通知时，暮序保留已累计的闲置时间。屏幕已调暗时，普通电源通知不会再让暮序主动恢复亮度。键鼠输入、全屏播放、熄屏和睡眠唤醒的保护逻辑保持不变。
+
+从托盘右键选择「彻底退出」，解压后用新版 Vesper.exe 和使用说明覆盖原文件，再启动暮序。原有设置及登录启动项会保留。
 
 ## v1.0 · 最大化窗口与全屏播放
 
@@ -38,7 +44,7 @@
 
 ## 用 5 秒试试看
 
-1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
+1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0.1/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
 2. 在普通桌面打开 **闲置调暗**，把等待时间填为 **5 秒**，调暗至 **20%**，速度都选 **舒适**，点击 **应用设置**。测试前请确保当前亮度高于 20%。
 3. 启动保护期结束后，松开键鼠等待渐暗，再移动鼠标。满意后把等待时间改成 60 秒或 600 秒。
 4. 点窗口右上角的 × 收到托盘。要停止调光，右键托盘里的落日图标，选择 **彻底退出**。
@@ -84,8 +90,8 @@ For OLED laptops, idle dimming reduces the time static content stays bright befo
 
 **Vesper is a portable Windows 11 screen dimmer for laptop displays.** It lowers real display brightness after inactivity and fades back in on input. Set separate dimming and recovery speeds, pause idle dimming during fullscreen games or videos, and optionally start in the system tray at sign-in.
 
-[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
+[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v1.0.1/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
 
-Version 1.0 distinguishes ordinary maximized windows from fullscreen content. Vesper uses native C++ and WMI with no screen overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
+Version 1.0.1 fixes unwanted brightness recovery after power notifications. Vesper distinguishes ordinary maximized windows from fullscreen content. Vesper uses native C++ and WMI with no screen overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
 
 遇到兼容性问题，欢迎在 [Issues](https://github.com/jackyzzh0099/Vesper/issues) 留下笔记本型号、Windows 版本、供电状态和复现步骤。请勿上传序列号或包含个人信息的完整系统日志。
