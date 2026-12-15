@@ -51,7 +51,7 @@ DWORD WINAPI run(LPVOID){
             m={};feedback={};wasSafe=true;nextRead=nextFull=0;
             if(epoch!=generation)continue;
         }
-        if(now>=nextPower){als=adaptive();nextPower=now+5000;}
+        if(powerChanged.exchange(false)||now>=nextPower){als=adaptive();nextPower=now+5000;}
         if(s.idle&&now>=nextFull){fs=full();nextFull=now+600;}
         if(!s.idle)fs=false;
         Tick idle=idleTime(now);

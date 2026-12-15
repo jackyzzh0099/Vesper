@@ -10,6 +10,7 @@ Settings cfg{1,60,5,20,200,0,0};
 Gate gate{true,true,false,false,false,false,0};
 std::atomic_bool failed{false},exiting{false};
 std::atomic_uint epoch{0};
+std::atomic_bool powerChanged{false};
 struct Lock {Lock(){} ~Lock(){}};
 const wchar_t* status=nullptr;
 HANDLE wake=nullptr;

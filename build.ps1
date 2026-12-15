@@ -14,6 +14,10 @@ g++ -std=c++20 -O2 -Wall -Wextra -static -s worker-tests.cpp -lole32 -o worker-t
 if($LASTEXITCODE){throw 'worker tests build failed'}
 .\worker-tests.exe
 if($LASTEXITCODE){throw 'worker tests failed'}
+g++ -std=c++20 -Os -Wall -Wextra -ffunction-sections -fdata-sections -static -s -DUNICODE power-tests.cpp '-Wl,--gc-sections' -o power-tests.exe -lwbemuuid -lole32 -loleaut32 -ldwmapi -lwtsapi32 -lpowrprof -lshell32 -ladvapi32 -luuid -lgdi32 -lcomctl32
+if($LASTEXITCODE){throw 'power tests build failed'}
+.\power-tests.exe
+if($LASTEXITCODE){throw 'power tests failed'}
 g++ -std=c++20 -Os -Wall -Wextra -ffunction-sections -fdata-sections -static -s -municode -mwindows main.cpp light.o '-Wl,--gc-sections' -o Vesper.exe -lwbemuuid -lole32 -loleaut32 -ldwmapi -lwtsapi32 -lpowrprof -lshell32 -ladvapi32 -luuid -lgdi32 -lcomctl32
 if($LASTEXITCODE){throw 'build failed'}
 Get-Item Vesper.exe | Select-Object FullName,Length

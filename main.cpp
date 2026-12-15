@@ -27,6 +27,7 @@ Gate gate;
 SRWLOCK guard=SRWLOCK_INIT;
 struct Lock{Lock(){AcquireSRWLockExclusive(&guard);}~Lock(){ReleaseSRWLockExclusive(&guard);}};
 std::atomic_uint epoch{0};
+std::atomic_bool powerChanged{false};
 std::atomic_bool exiting{false},failed{false};
 std::atomic<Tick> activity{0};
 std::atomic<const wchar_t*> status{L"正在检查显示环境…"};
@@ -122,6 +123,11 @@ Tick idleTime(Tick now){
 }
 void invalidateGate(){
     ++epoch;gate.until=clockMs()+5000;activity=clockMs();SetEvent(wake);
+}
+void refreshPower(){
+    // Battery reports can arrive repeatedly while idle. Keep the panel and idle clock intact.
+    powerChanged=true;
+    SetEvent(wake);
 }
 
 
@@ -237,13 +243,16 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             auto p=(POWERBROADCAST_SETTING*)l;
             if(p->DataLength==4){
                 bool on=*reinterpret_cast<DWORD*>(p->Data)==1;
-                if(p->PowerSetting==GUID_CONSOLE_DISPLAY_STATE)gate.console=on;
-                if(p->PowerSetting==GUID_SESSION_DISPLAY_STATUS)gate.session=on;
-                invalidateGate();
+                if(p->PowerSetting==GUID_ACDC_POWER_SOURCE)refreshPower();
+                else if(p->PowerSetting==GUID_CONSOLE_DISPLAY_STATE&&gate.console!=on){
+                    gate.console=on;invalidateGate();
+                }else if(p->PowerSetting==GUID_SESSION_DISPLAY_STATUS&&gate.session!=on){
+                    gate.session=on;invalidateGate();
+                }
             }
         }else if(w==PBT_APMSUSPEND){gate.sleep=true;invalidateGate();}
         else if(w==PBT_APMRESUMEAUTOMATIC||w==PBT_APMRESUMESUSPEND){gate.sleep=false;invalidateGate();}
-        else if(w==PBT_APMPOWERSTATUSCHANGE)invalidateGate();
+        else if(w==PBT_APMPOWERSTATUSCHANGE)refreshPower();
         return TRUE;
     }
     case WM_DISPLAYCHANGE:{Lock lock;invalidateGate();return 0;}
