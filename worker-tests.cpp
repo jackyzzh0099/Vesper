@@ -1,10 +1,19 @@
 // Exercise the same control loop as the tray process, with a virtual clock and panel.
 #define NOMINMAX
 #include <windows.h>
+#include <roapi.h>
 #include <atomic>
 #include <cstdio>
 #include <cassert>
-#include "model.hpp"
+#include "control.hpp"
+namespace rt {
+struct LightProbe {
+    void stop(){}
+    void begin(Tick,int=150){}
+    bool poll(Tick,float& lux,bool=false){lux=100;return true;}
+};
+}
+#include "ambient.hpp"
 namespace sim {
 Settings cfg{1,60,5,20,200,0,0};
 Gate gate{true,true,false,false,false,false,0};
@@ -26,9 +35,14 @@ Tick clockMs(){return now;}
 Tick idleTime(Tick t){Tick input=test==earlyInput?61500:65000;return t<input?t:t-input;}
 bool desktop(){return true;}
 bool adaptive(){return false;}
-bool full(){return test==fullscreen;}
+Control control;
+Options options;
+void report(unsigned,int){}
+Scene protection(Tick){return test==fullscreen?Scene::immersive:Scene::normal;}
 bool conflict(){return false;}
 bool load(const wchar_t*,Record&){return false;}
+bool load(const wchar_t*,LightReference&){return false;}
+bool save(const wchar_t*,const LightReference&){return true;}
 bool clearRecord(){recorded=false;return true;}
 bool save(const wchar_t*,const Record& rec){recorded=true;journal=rec;return true;}
 DWORD WaitForSingleObject(HANDLE,DWORD delay){

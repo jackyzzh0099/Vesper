@@ -13,7 +13,9 @@
 #include <commctrl.h>
 #include <atomic>
 #include <cstdio>
-#include "model.hpp"
+#include "control.hpp"
+#include <vector>
+#include <map>
 #include "fullscreen.hpp"
 #include "panel.hpp"
 
@@ -23,6 +25,10 @@ constexpr UINT trayMsg=WM_APP+1,doneMsg=WM_APP+2;
 HWND win;
 HANDLE wake,worker;
 Settings cfg;
+Control control;
+Options options;
+constexpr UINT responseMsg=WM_APP+3;
+void report(unsigned serial,int level){PostMessageW(win,responseMsg,serial,level);}
 Gate gate;
 SRWLOCK guard=SRWLOCK_INIT;
 struct Lock{Lock(){AcquireSRWLockExclusive(&guard);}~Lock(){ReleaseSRWLockExclusive(&guard);}};
@@ -83,32 +89,23 @@ bool fullWindow(HWND h,QUERY_USER_NOTIFICATION_STATE state=QUNS_ACCEPTS_NOTIFICA
     return immersive(client,mi.rcMonitor,mi.rcWork,GetWindowLongW(h,GWL_STYLE),
                      GetWindowLongW(h,GWL_EXSTYLE),state,outer);
 }
-bool full(){
-    QUERY_USER_NOTIFICATION_STATE q=QUNS_ACCEPTS_NOTIFICATIONS;
-    if(FAILED(SHQueryUserNotificationState(&q)))q=QUNS_ACCEPTS_NOTIFICATIONS;
-    // Presentation is an independent reason to avoid dimming.
-    if(q==QUNS_RUNNING_D3D_FULL_SCREEN||q==QUNS_PRESENTATION_MODE)return true;
-    HWND focus=GetForegroundWindow();
-    if(fullWindow(focus,q))return true;
-    // Check the top visible application on each other display, not a hidden
-    // fullscreen window under the active desktop application.
-    struct Scan{HMONITOR active;bool found;};
-    Scan scan{MonitorFromWindow(focus,MONITOR_DEFAULTTONULL),false};
-    EnumDisplayMonitors(nullptr,nullptr,[](HMONITOR m,HDC,LPRECT,LPARAM p)->BOOL{
-        auto& s=*reinterpret_cast<Scan*>(p);
-        if(m==s.active)return TRUE;
-        MONITORINFO mi{};mi.cbSize=sizeof mi;
-        if(!GetMonitorInfoW(m,&mi))return TRUE;
-        auto r=mi.rcMonitor;
-        HWND h=GetAncestor(WindowFromPoint({(r.left+r.right)/2,(r.top+r.bottom)/2}),GA_ROOT);
-        if(fullWindow(h)){s.found=true;return FALSE;}
-        return TRUE;
-    },reinterpret_cast<LPARAM>(&scan));
-    return scan.found;
+#include "scenes.hpp"
+#include "ambient.hpp"
+// WTS notification registration is not retrospective. A process launched
+// during a lock can still see a desktop named Default in that session.
+bool sessionReady(const WTSINFOEXW* info,DWORD bytes,DWORD sid){
+    if(!info||bytes<sizeof(*info)||info->Level!=1)return false;
+    const auto& state=info->Data.WTSInfoExLevel1;
+    return state.SessionId==sid&&state.SessionState==WTSActive&&state.SessionFlags==WTS_SESSIONSTATE_UNLOCK;
 }
 bool desktop(){
     DWORD sid=0;
     if(!ProcessIdToSessionId(GetCurrentProcessId(),&sid)||sid!=WTSGetActiveConsoleSessionId())return false;
+    LPWSTR data=nullptr;DWORD bytes=0;
+    if(!WTSQuerySessionInformationW(WTS_CURRENT_SERVER_HANDLE,sid,WTSSessionInfoEx,&data,&bytes))return false;
+    bool unlocked=sessionReady(reinterpret_cast<WTSINFOEXW*>(data),bytes,sid);
+    WTSFreeMemory(data);
+    if(!unlocked)return false;
     HDESK d=OpenInputDesktop(0,FALSE,DESKTOP_READOBJECTS);
     if(!d)return false;
     wchar_t name[128]{};DWORD n;
@@ -121,7 +118,9 @@ Tick idleTime(Tick now){
     auto a=activity.load();
     return std::min<Tick>(DWORD(GetTickCount()-li.dwTime),now>a?now-a:0);
 }
+void hideNotice();
 void invalidateGate(){
+    hideNotice();
     ++epoch;gate.until=clockMs()+5000;activity=clockMs();SetEvent(wake);
 }
 void refreshPower(){
@@ -131,9 +130,36 @@ void refreshPower(){
 }
 
 
+// A slow media provider must never hold up restoration, pause or exit.
+std::atomic<Scene> currentScene{Scene::normal};
+std::atomic<Tick> sampled{0};
+Scene protection(Tick now){
+    Tick t=sampled.load();
+    return t&&now>t+4000?Scene::normal:currentScene.load();
+}
+DWORD WINAPI monitorScenes(void*){
+    if(FAILED(RoInitialize(RO_INIT_MULTITHREADED)))return 1;
+    {
+        scenes::Detector detector;
+        unsigned previous=0;
+        while(!exiting){
+            Options o;bool active;unsigned generation;
+            Tick now=clockMs();
+            {Lock lock;o=options;generation=epoch;
+             active=cfg.idle&&control.mode==Mode::automatic&&gate.console&&gate.session&&
+                    !gate.locked&&!gate.sleep&&!gate.ending;}
+            if(previous!=generation){detector.nextHdmi=0;previous=generation;}
+            Scene result=active&&desktop()?detector.scan(now,o):Scene::normal;
+            if(generation==epoch){
+                sampled=clockMs();
+                if(currentScene.exchange(result)!=result)SetEvent(wake);
+            }
+            Sleep(active?600:900);
+        }
+    }
+    RoUninitialize();return 0;
+}
 #include "worker.inl"
-#include <vector>
-#include <map>
 #include <cwctype>
 HINSTANCE inst;
 HFONT fonts[8];
@@ -145,11 +171,14 @@ bool notifications=false,dirty=false;
 bool toggled[3]{};
 double scale=1;
 int px(int n){return int(n*scale+.5);}
+extern bool advanced,flags[6];
+void paintExtra(HDC dc);
 #include "appearance.inl"
 HWND child(const wchar_t* type,const wchar_t* name,DWORD styles,int id,int x,int y,int w,int h){
     HWND c=CreateWindowExW(0,type,name,WS_CHILD|WS_VISIBLE|WS_TABSTOP|styles,px(x),px(y),px(w),px(h),win,(HMENU)(INT_PTR)id,inst,nullptr);
     SendMessageW(c,WM_SETFONT,(WPARAM)fonts[0],TRUE);return c;
 }
+#include "controls.inl"
 void initUI(){
     int size[]={15,13,28,17,14,18,14,11};
     for(int i=0;i<8;i++)fonts[i]=CreateFontW(-px(size[i]),0,0,0,i>=2?600:400,0,0,0,DEFAULT_CHARSET,0,0,CLEARTYPE_QUALITY,0,i==5?L"Segoe Fluent Icons":i==6?L"Segoe UI":L"Microsoft YaHei UI");
@@ -171,7 +200,7 @@ void initUI(){
         for(int j=0;j<3;j++)child(L"BUTTON",choices[i][j],BS_OWNERDRAW,200+i*3+j,350+83*j,y,78,32);
     }
     apply=child(L"BUTTON",L"应用设置",BS_OWNERDRAW,120,480,662,134,40);
-    dirty=false;
+    initExtra();dirty=false;
 }
 bool checked(int i){return toggled[i];}
 void applySettings(){
@@ -189,15 +218,27 @@ void applySettings(){
     if(!s.valid()){MessageBoxW(win,L"等待 1–86400 秒，目标 0–100%，速度 0.001–1 %/ms，补偿 −2 至 2。",title,MB_ICONWARNING);return;}
     if(!notifications){MessageBoxW(win,L"系统电源通知不可用，未启用调光。",title,MB_ICONERROR);return;}
     if(s.compensate&&!cfg.compensate&&MessageBoxW(win,L"补偿会根据读到的亮度调整真实内屏。系统自动变化与手动调整无法完全区分。若出现反复变化，请关闭补偿。继续吗？",title,MB_YESNO|MB_DEFBUTTON2|MB_ICONINFORMATION)!=IDYES)return;
+    Options chosen;
+    if(!readExtra(chosen))return;
+    if(!bindKeys(chosen)){
+        bindKeys(options);page(true);
+        MessageBoxW(win,L"快捷键已被其他程序占用，请更换或清空后重试。",title,MB_ICONWARNING);return;
+    }
     bool was=startup();
-    if(was!=checked(2)&&!setStartup(checked(2))){MessageBoxW(win,L"登录启动设置保存失败。",title,MB_ICONERROR);return;}
-    if(!save(L"Options",s)){if(was!=checked(2))setStartup(was);MessageBoxW(win,L"配置保存失败。",title,MB_ICONERROR);return;}
-    {Lock lock;cfg=s;}
+    if(was!=checked(2)&&!setStartup(checked(2))){bindKeys(options);MessageBoxW(win,L"登录启动设置保存失败。",title,MB_ICONERROR);return;}
+    if(!save(L"Options",s)||!save(L"Controls2",chosen)){save(L"Options",cfg);bindKeys(options);if(was!=checked(2))setStartup(was);MessageBoxW(win,L"配置保存失败。",title,MB_ICONERROR);return;}
+    {Lock lock;cfg=s;options=chosen;}
+    if(!chosen.osd)hideNotice();
     dirty=false;activity=clockMs();SetEvent(wake);InvalidateRect(win,nullptr,FALSE);
 }
 void tray(DWORD action){
     NOTIFYICONDATAW d{};d.cbSize=sizeof d;d.hWnd=win;d.uID=1;d.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE;
     d.hIcon=icon;d.uCallbackMessage=trayMsg;wcscpy(d.szTip,title);
+    if(control.mode==Mode::paused){
+        Tick t=clockMs(),minutes=control.until>t?(control.until-t+59999)/60000:0;
+        if(control.until)swprintf(d.szTip,128,L"暮序 · 暂停剩余 %llu 小时 %llu 分钟",minutes/60,minutes%60);
+        else wcscpy(d.szTip,L"暮序 · 已暂停接管");
+    }else if(control.mode==Mode::low)wcscpy(d.szTip,L"暮序 · 已强制调暗");
     if(!Shell_NotifyIconW(action,&d)&&action==NIM_ADD)ShowWindow(win,SW_SHOW);
 }
 void show(){ShowWindow(win,SW_RESTORE);SetForegroundWindow(win);}
@@ -268,8 +309,14 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         else{Lock lock;gate.ending=false;invalidateGate();}
         return 0;
     }
+    case WM_HOTKEY:
+        if(w==11||w==12)changeMode(w==11?Action::low:Action::toggle);
+        return 0;
+    case responseMsg:if(w==control.serial)confirmed(int(l));return 0;
     case WM_TIMER:
         if(w==2){DestroyWindow(h);return 0;}
+        if(control.expired(clockMs()))changeMode(Action::resume);
+        else if(control.until){static Tick updated=0;if(clockMs()>=updated){tray(NIM_MODIFY);updated=clockMs()+15000;}}
         if(IsWindowVisible(h)){static const wchar_t* last=nullptr;if(last!=status.load()){last=status;InvalidateRect(h,nullptr,FALSE);}}
         return 0;
     case WM_COMMAND:{
@@ -283,6 +330,11 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             dirty=true;
             for(int j=0;j<3;j++)if(auto b=GetDlgItem(win,200+(id-110)*3+j))InvalidateRect(b,nullptr,FALSE);
         }
+        else if(id==121)page(!advanced);
+        else if(id>=300&&id<=305){flags[id-300]=!flags[id-300];dirty=true;InvalidateRect(GetDlgItem(win,id),nullptr,FALSE);}
+        else if(id>=310&&id<=313&&HIWORD(w)==EN_CHANGE)dirty=true;
+        else if(id>=402&&id<=404)changeMode(id==402?Action::hour:id==403?Action::threeHours:Action::resume);
+        else if(id==405)changeMode(Action::recheck);
         else if(id==400)show();
         else if(id==401)finish();
         else if(id==IDCANCEL)ShowWindow(h,SW_HIDE);
@@ -292,13 +344,18 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
         if(l==WM_LBUTTONUP)show();
         if(l==WM_RBUTTONUP){
             HMENU menu=CreatePopupMenu();AppendMenuW(menu,MF_STRING,400,L"打开设置");
+            AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
+            AppendMenuW(menu,MF_STRING,402,L"暂停1h");
+            AppendMenuW(menu,MF_STRING,403,L"暂停3h");
+            AppendMenuW(menu,MF_STRING|(control.mode==Mode::paused?0:MF_GRAYED),404,L"恢复");
+            AppendMenuW(menu,MF_STRING,405,L"按环境光恢复");
             AppendMenuW(menu,MF_SEPARATOR,0,nullptr);AppendMenuW(menu,MF_STRING,401,L"彻底退出");
             POINT pt;GetCursorPos(&pt);SetForegroundWindow(h);
             TrackPopupMenu(menu,TPM_RIGHTBUTTON,pt.x,pt.y,0,h,nullptr);DestroyMenu(menu);PostMessageW(h,WM_NULL,0,0);
         }return 0;
     case WM_CLOSE:ShowWindow(h,SW_HIDE);return 0;
     case doneMsg:if(exiting)DestroyWindow(h);return 0;
-    case WM_DESTROY:tray(NIM_DELETE);PostQuitMessage(0);return 0;
+    case WM_DESTROY:unbind();tray(NIM_DELETE);PostQuitMessage(0);return 0;
     }
     return DefWindowProcW(h,msg,w,l);
 }
@@ -312,11 +369,12 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     }
     inst=instance;wake=CreateEventW(nullptr,FALSE,FALSE,nullptr);
     if(!wake)return 1;
+    Options o;if(load(L"Controls2",o)&&o.valid())options=o;
     Settings s;if(load(L"Options",s)&&s.valid())cfg=s;
     WNDCLASSW wc{};wc.lpfnWndProc=windowProc;wc.hInstance=instance;wc.lpszClassName=cls;
     wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);wc.hIcon=icon=LoadIconW(instance,MAKEINTRESOURCEW(1));
     if(!RegisterClassW(&wc))return 2;
-    RECT work;SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+    RECT work{0,0,1280,800};SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
     scale=std::min({GetDpiForSystem()/96.,(work.bottom-work.top-64)/732.,(work.right-work.left-24)/640.});
     DWORD style=WS_OVERLAPPED|WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX|WS_CLIPCHILDREN;
     RECT rect{0,0,px(640),px(728)};AdjustWindowRectExForDpi(&rect,style,FALSE,0,GetDpiForSystem());
@@ -326,6 +384,8 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     BOOL dark=TRUE;DwmSetWindowAttribute(win,20,&dark,sizeof dark);
     COLORREF caption=RGB(25,26,42);DwmSetWindowAttribute(win,35,&caption,sizeof caption);
     inputBrush=CreateSolidBrush(field);
+    INITCOMMONCONTROLSEX controls{sizeof controls,ICC_HOTKEY_CLASS};
+    InitCommonControlsEx(&controls);
     initUI();taskbar=RegisterWindowMessageW(L"TaskbarCreated");
     powerHooks[0]=RegisterPowerSettingNotification(win,&GUID_CONSOLE_DISPLAY_STATE,0);
     powerHooks[1]=RegisterPowerSettingNotification(win,&GUID_SESSION_DISPLAY_STATUS,0);
@@ -335,6 +395,10 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     RAWINPUTDEVICE input[]={{1,2,RIDEV_INPUTSINK,win},{1,6,RIDEV_INPUTSINK,win}};
     RegisterRawInputDevices(input,2,sizeof *input); // GetLastInputInfo remains available as fallback.
     if(notifications&&!preview)worker=CreateThread(nullptr,0,run,nullptr,0,nullptr);
+    if(worker){
+        if(auto thread=CreateThread(nullptr,0,monitorScenes,nullptr,0,nullptr))CloseHandle(thread);
+        if(!bindKeys(options))toast(L"快捷键冲突 · 请在设置中更换");
+    }
     if(!worker&&!preview)status=L"无法注册系统通知或启动后台 · 调光已停用";
     if(preview)EnableWindow(apply,FALSE);
     tray(NIM_ADD);SetTimer(win,1,1000,nullptr);

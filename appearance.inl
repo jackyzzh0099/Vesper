@@ -46,8 +46,10 @@ void paint(){
     label(dc,29,21,72,L"暮序",2);
     label(dc,106,25,190,L"V E S P E R",6,accent);
     label(dc,30,57,412,preview?L"预览模式   ·   不会更改屏幕亮度":status.load(),1,RGB(205,203,228));
+    if(advanced)paintExtra(dc);
+    else{
     card(dc,114,294,L"\uE708",L"闲置调暗");
-    label(dc,90,31+114,445,L"全屏时暂停计时，检测到输入后恢复亮度",1,sub);
+    label(dc,90,31+114,445,L"视频播放且画面可见时暂停计时，输入后恢复亮度",1,sub);
     box(dc,44,183,552,1,0,line,line);
     const wchar_t* names[]={L"等待时间",L"调暗至",L"调暗速度",L"恢复速度",L"补偿强度"};
     const wchar_t* units[]={L"秒",L"%",L"% / ms",L"% / ms",L"−2 至 2"};
@@ -63,18 +65,22 @@ void paint(){
     }
     card(dc,570,74,L"\uE7E8",L"开机自启动");
     label(dc,90,601,450,L"登录后自动在系统托盘运行",1,sub);
-    label(dc,28,666,432,dirty?L"有尚未应用的更改":L"关闭窗口后，暮序会继续在托盘运行",1,dirty?accent:sub);
+    }
+    label(dc,28,666,310,dirty?L"有尚未应用的更改":L"关闭窗口后，暮序会继续在托盘运行",1,dirty?accent:sub);
     BitBlt(dest,0,0,r.right,r.bottom,dc,0,0,SRCCOPY);
     SelectObject(dc,old);DeleteObject(bm);DeleteDC(dc);EndPaint(win,&ps);
 }
 const wchar_t* presets[]={L"60",L"600",L"3600",L"5",L"10",L"20",L"0.010",L"0.020",L"0.060",L"0.100",L"0.200",L"0.400",L"-0.5",L"0",L"0.5"};
 LRESULT drawControl(DRAWITEMSTRUCT* d){
     auto dc=d->hDC;int id=int(d->CtlID);
-    auto fill=CreateSolidBrush(id==120?bg:surface);
+    auto fill=CreateSolidBrush(id==120||id==121?bg:surface);
     FillRect(dc,&d->rcItem,fill);DeleteObject(fill);
     bool press=d->itemState&ODS_SELECTED;
-    if(id>=101&&id<=103){
-        bool on=toggled[id-101];
+    if(id==121){
+        box(dc,0,0,124,40,16,press?field:chip,line);
+        label(dc,0,4,124,advanced?L"返回基础设置":L"快捷键与场景",4,accent,DT_CENTER);
+    }else if((id>=101&&id<=103)||(id>=300&&id<=305)){
+        bool on=id>=300?flags[id-300]:toggled[id-101];
         label(dc,0,0,50,on?L"开启":L"关闭",1,on?accent:sub,DT_RIGHT);
         auto c=on?accent:RGB(73,75,94);
         box(dc,62,5,44,23,23,c,c);
