@@ -1,0 +1,2 @@
+#define VESPER_VERSION "2.1.0"
+#define VESPER_NUMERIC_VERSION 2,1,0,0

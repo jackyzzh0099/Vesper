@@ -36,23 +36,23 @@ struct LevelConfirmation {
     }
 };
 
-enum class Mode { automatic, low, paused };
+enum class Mode { automatic, low, locked };
 enum class Action { low, toggle, hour, threeHours, resume, recheck };
 struct Control {
     Mode mode=Mode::automatic;
     Tick until=0;
     unsigned serial=0;
     bool fromLow=false,recheck=false;
-    bool expired(Tick t) const {return mode==Mode::paused && until && t>=until;}
+    bool expired(Tick t) const {return mode==Mode::locked && until && t>=until;}
     void change(Action a,Tick t){
         fromLow=mode==Mode::low;
         recheck=a==Action::recheck;
         ++serial;
         until=0;
         if(a==Action::low) mode=fromLow?Mode::automatic:Mode::low;
-        else if(recheck||a==Action::resume||(a==Action::toggle&&mode==Mode::paused))mode=Mode::automatic;
+        else if(recheck||a==Action::resume||(a==Action::toggle&&mode==Mode::locked))mode=Mode::automatic;
         else {
-            mode=Mode::paused;
+            mode=Mode::locked;
             if(a!=Action::toggle)until=t+(a==Action::hour?1:3)*3600000ULL;
         }
     }

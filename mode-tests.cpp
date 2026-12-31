@@ -57,7 +57,7 @@ bool clearRecord(){pending=false;return true;}
 bool save(const wchar_t*,const Record& rec){assert(allowAccess);pending=true;journal=rec;return true;}
 void report(unsigned n,int value){
     assert(control.serial==n);
-    if(control.mode==Mode::paused){assert(!pending);assert(!rt::listening);}
+    if(control.mode==Mode::locked){assert(!rt::listening&&value==brightness);}
     if(value>=0)assert(value==brightness);
     if(value==5&&control.mode==Mode::low){
         assert(matched>=5&&now>=firstLow+640);
@@ -65,12 +65,13 @@ void report(unsigned n,int value){
     }
     ++acks;
 }
+bool failRead=false;
 struct Panel {
     unsigned id=12;
     bool connect(){assert(allowAccess&&gate.safe(now));return true;}
     void reset(){}
     int read(){
-        assert(allowAccess&&gate.safe(now));reads++;
+        assert(allowAccess&&gate.safe(now));reads++;if(failRead){failRead=false;return -1;}
         if(brightness==5&&control.mode==Mode::low){
             if(glitch&&matched==2){glitch=false;matched=0;return 6;}
             if(!matched)firstLow=now;
@@ -92,6 +93,7 @@ DWORD WaitForSingleObject(HANDLE,DWORD delay){
     if(!exiting)step();
     return 0;
 }
+#include "fake-power.hpp"
 #include "worker.inl"
 void reset(){
     cfg={1,5,5,200,300,0,-2};control={};options={};now=input=0;
@@ -119,6 +121,20 @@ void check(){
         if(!phase&&now>=7000){assert(brightness==5);input=now;phase++;}
         if(now>=8500){assert(brightness==corrected(73,-2));exiting=true;}
     });
+    for(int drift:{-1,4,6,8,11,64}){
+        reset();automatic=true;cfg={1,60,5,60,400,1,-2};options.interval=100;options.percent=5;
+        brightness=67;rt::lux=110;phase=0;
+        runTest("idle drift or failed read does not wake, input still restores",[&]{
+            if(!phase&&now>=61500){
+                assert(brightness==5);
+                if(drift<0)failRead=true;else brightness=drift;
+                phase++;
+            }
+            if(phase==1&&now>=63600)assert(brightness<=5&&journal.base==67);
+            if(phase==1&&now>=70000){input=now;phase++;}
+            if(now>=73000){assert(phase==2&&brightness==corrected(67,-2));exiting=true;}
+        },67);
+    }
     for(int start:{2,18,44,95}){
         reset();brightness=start;automatic=true;cfg.compensate=1;stored={12,42,150};
         action(Action::recheck);
@@ -145,18 +161,26 @@ void check(){
         if(now>4500){assert(brightness==73&&acks==2);exiting=true;}
     });
     reset();automatic=true;cfg.compensate=1;phase=0;
-    runTest("pause yields to Windows, rechecks on resume, applies bias exactly once",[&]{
+    runTest("lock pins compensated level through drift, unlock samples new lux and applies bias once",[&]{
         if(!phase&&now>2400){assert(brightness==corrected(73,-2));action(Action::toggle);phase++;}
         if(phase==1&&now>3700){
-            assert(acks==1&&brightness==73&&!pending&&!rt::listening);allowAccess=false;brightness=59;phase++;
+            assert(acks==1&&brightness==corrected(73,-2)&&!rt::listening);rt::lux=210;brightness=59;phase++;
         }
-        if(phase==2&&now>14000){assert(brightness==59);allowAccess=true;action(Action::toggle);phase++;}
-        if(now>17000){assert(brightness==corrected(73,-2)&&acks==2);exiting=true;}
-    });
+        if(phase==2&&now>14000){assert(brightness==corrected(73,-2)&&!rt::listening);action(Action::toggle);phase++;}
+        if(now>17000){assert(brightness==corrected(80,-2)&&acks==2);exiting=true;}
+    },80);
+    reset();automatic=true;cfg.compensate=1;cfg.seconds=60;phase=0;
+    rt::lux=110;brightness=52;action(Action::toggle);
+    runTest("delayed ALS write after unlock cannot override fresh lux; new input wins",[&]{
+        if(!phase&&now>1300){assert(acks==1&&brightness==52);action(Action::toggle);phase++;}
+        if(phase==1&&now>4400){assert(acks==2&&brightness==64);brightness=55;phase++;}
+        if(phase==2&&now>5700){assert(brightness==64&&journal.base==67);input=now;brightness=44;phase++;}
+        if(now>8500){assert(phase==3&&brightness==corrected(44,-2));exiting=true;}
+    },44);
     reset();phase=0;action(Action::low);
-    runTest("force to pause and back, replace and cancel deadline",[&]{
+    runTest("force to lock and back, replace and cancel deadline",[&]{
         if(!phase&&now>1300){assert(brightness==5);action(Action::hour);phase++;}
-        if(phase==1&&now>3500){assert(brightness==73);action(Action::threeHours);assert(control.until==now+10800000);phase++;}
+        if(phase==1&&now>3500){assert(brightness==5);action(Action::threeHours);assert(control.until==now+10800000);phase++;}
         if(phase==2&&now>5500){action(Action::low);assert(control.until==0);phase++;}
         if(now>8000){assert(brightness==5&&acks==4);exiting=true;}
     });
@@ -200,14 +224,14 @@ void check(){
         if(now>2200){assert(brightness==85);exiting=true;}
     });
     reset();phase=0;action(Action::low);
-    runTest("lock mid-fade then request pause, release only when safe",[&]{
-        if(!phase&&brightness<65){gate.locked=true;++epoch;allowAccess=false;action(Action::toggle);phase++;}
+    runTest("session locked mid-fade, pin only when safe",[&]{
+        if(!phase&&brightness<65){previous=brightness;gate.locked=true;++epoch;allowAccess=false;action(Action::toggle);phase++;}
         if(phase==1&&now>8000){assert(pending&&acks==0);gate.locked=false;gate.until=now+5000;++epoch;phase++;}
         if(phase==2&&now>=gate.until){allowAccess=true;phase++;}
-        if(now>17000){assert(phase==3&&acks==1&&brightness==73);exiting=true;}
+        if(now>17000){assert(phase==3&&acks==1&&brightness==previous);exiting=true;}
     });
     reset();phase=0;action(Action::low);
-    runTest("external change while low takes precedence on pause",[&]{
+    runTest("lock actual external level while low",[&]{
         if(!phase&&now>1800){brightness=47;action(Action::toggle);phase++;}
         if(now>5000){assert(brightness==47&&!pending&&acks==2);exiting=true;}
     },47);
@@ -245,7 +269,7 @@ void check(){
         if(now>2500){assert(brightness==73&&acks==1);exiting=true;}
     });
     reset();automatic=true;phase=0;rt::lux=151;stored={12,73,151};
-    runTest("manual low during pause is reset on resume",[&]{
+    runTest("manual low during lock is reset on resume",[&]{
         if(phase==0&&now>2400){action(Action::toggle);phase++;}
         if(phase==1&&now>3600){assert(acks==1);brightness=8;action(Action::toggle);phase++;}
         if(now>5800){assert(acks==2&&brightness==73);exiting=true;}

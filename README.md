@@ -6,23 +6,35 @@
 
 离开桌面去接一杯水，屏幕慢慢暗下来。回来碰一下触控板，亮度就恢复。把视频放在左半屏、笔记放在右半屏，暮序识别到视频正在播放且画面可见时，也会暂停闲置调暗。
 
-**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v2.0.3/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v2.0.3)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
+**[↓ 下载 Windows x64 便携版](https://github.com/jackyzzh0099/Vesper/releases/download/v2.1.0/Vesper-Windows-x64.zip)**　·　[版本说明与校验值](https://github.com/jackyzzh0099/Vesper/releases/tag/v2.1.0)　·　[English](#english)　·　[反馈问题](https://github.com/jackyzzh0099/Vesper/issues/new)
 
-**约 735 KiB** 的单文件程序，原生 C++20 编写。免安装，无广告，无需联网。通过 Windows WMI 调整内屏真实亮度，不叠加黑色遮罩。
+**752 KiB** 的单文件程序，原生 C++20 编写。免安装，无广告。调光可离线使用，自动更新会连接 GitHub。通过 Windows WMI 调整内屏真实亮度，不叠加黑色遮罩。
 
-> v2.0.3，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
+> v2.1.0，适合 Windows 11 x64 笔记本内屏。请先单独试用闲置调暗。自动亮度补偿仍在实验中，暂不支持外接显示器 DDC/CI。
 
 <p align="center"><img src="preview.png" width="48%" alt="暮序基础调光设置"> <img src="docs/settings.png" width="48%" alt="自定义快捷键、测光阈值与视频保护"></p>
 
-## v2.0.3 · 窗口里看视频，暂停后再调暗
+## v2.1.0 · 后台下载，退出时更新
+
+启动约 30 秒后，暮序会检查 [GitHub 最新正式版](https://github.com/jackyzzh0099/Vesper/releases/latest)，持续运行时每 24 小时检查一次。发现更高版本后，暮序在后台下载 Windows x64 压缩包，核对 SHA-256、程序名称和版本。
+
+- **想稍后安装**　照常使用。点窗口右上角的 × 只会收进托盘。下载完成后，右键托盘选「退出并安装更新」，装完保持关闭。
+- **想马上升级**　点设置左下角的「检查更新」。下载完成后，点「立即重启更新」，新版会回到托盘。原目录会保留旧版程序的备份。
+- **从 v2.0.3 或更早版本升级**　这次需要手动下载。先从托盘彻底退出旧版，解压后覆盖原目录里的程序和使用说明。原来的偏好和登录启动项会保留。
+
+## 把亮度锁在当前这一档
+
+**Ctrl + Shift + U** 现在会锁定当前亮度。暮序暂停环境光跟随、补偿和闲置调暗，临时关闭当前电源计划的自适应亮度和超时调暗。锁定期间，手动拖动亮度条也会被调回。再按一次解锁，恢复电源设置并重新测光。托盘可定时锁定 1 小时或 3 小时。
+
+这次也修复了两种可能让屏幕在调暗后又亮起来的情况。同一内屏读取失败后重连，或闲置时亮度读数漂移，暮序会保留闲置状态。实机测试中，亮度从 65% 降到 5% 后，14 秒内短暂波动到 6%，随后回到 5%。
+
+## 视频保护与手动调暗
 
 - **视频保护**会结合播放状态和窗口遮挡判断。支持分屏、画中画等场景，暂停或完全遮挡后重新计时。播放器不提供状态、软件解码或同一浏览器开多个窗口时可能误判，不识别具体标签页。
-- **Ctrl + Shift + L** 强制调暗，再按一次按环境光恢复。强制调暗期间移动鼠标不会解除。**Ctrl + Shift + U** 暂停接管，再按一次恢复。默认组合键会与部分软件重合，可在「快捷键与场景」修改或清空。
-- 托盘右键可暂停 1 小时或 3 小时，也可直接选「按环境光恢复」。重新测光使用当前光照估算亮度，开启补偿时再计算一次。连续跟随的阈值和检测间隔可调。全屏游戏、全屏音乐和 HDMI 外屏保护可分别开关。
+- **Ctrl + Shift + L** 强制调暗，再按一次按环境光恢复。强制调暗期间移动鼠标不会解除。默认组合键会与部分软件重合，可在「快捷键与场景」修改或清空。
+- 托盘右键可直接选「按环境光恢复」。重新测光使用当前光照估算亮度，开启补偿时再计算一次。连续跟随的阈值和检测间隔可调。全屏游戏、全屏音乐和 HDMI 外屏保护可分别开关。
 
 **实机记录**　约 53 lux，同一台笔记本手动调至 18% 后重新测光为 50%，强制调至 5% 后恢复也为 50%。估算曲线以开发机为参考，不同机型的舒适亮度可能不同。鼠标唤醒和遮挡判断通过模拟测试。
-
-**升级**　右键托盘图标，选择「彻底退出」，解压后覆盖原目录的程序和使用说明。原设置和登录启动项保留。
 
 ## v1.0.1 · 修复闲置调暗后反复亮屏
 
@@ -50,11 +62,11 @@
 | 一动鼠标，屏幕突然亮得刺眼 | 调暗和恢复速度独立设置。过渡中检测到输入，会从当前亮度平滑反向恢复。 |
 | 看视频、打游戏时不想被打断 | 检测可见视频、全屏应用及演示状态，暂停自身的闲置计时。支持键鼠、触控板和兼容的 HID 手柄输入。 |
 | 笔记本随环境光调节后总是偏亮 | 保留 Windows 自动亮度开关，用负值尝试降低亮度。补偿曲线保留 0% 和 100% 两端。 |
-| 想保留系统自己的关屏和睡眠策略 | 关闭窗口后驻留系统托盘，可选登录自启动。暮序不修改电源计划，也不会阻止 Windows 正常关屏。 |
+| 想保留系统自己的关屏和睡眠策略 | 关闭窗口后驻留系统托盘，可选登录自启动。锁定亮度不会改变 Windows 关屏和睡眠计时。 |
 
 ## 用 5 秒试试看
 
-1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v2.0.3/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
+1. 下载并解压 [Vesper-Windows-x64.zip](https://github.com/jackyzzh0099/Vesper/releases/download/v2.1.0/Vesper-Windows-x64.zip)，运行 **Vesper.exe**。首次使用默认关闭调光和自启动。
 2. 在普通桌面打开 **闲置调暗**，把等待时间填为 **5 秒**，调暗至 **20%**，速度都选 **舒适**，点击 **应用设置**。测试前请确保当前亮度高于 20%。
 3. 启动保护期结束后，松开键鼠等待渐暗，再移动鼠标。满意后把等待时间改成 60 秒或 600 秒。
 4. 点窗口右上角的 × 收到托盘。要停止调光，右键托盘里的落日图标，选择 **彻底退出**。
@@ -77,7 +89,7 @@
 
 **目前验证到了哪一步？**
 
-在 ROG Zephyrus G16 上，实测补偿和正常退出为 **67% → 64% → 67%**。调光核心也通过了进程被强制结束后重新启动的恢复测试。另有 10,000 组模拟场景。实际长时间关屏、整机异常重启、完整闲置触发流程和不同手柄兼容性仍待更多验证。详见[使用说明与测试记录](使用说明.md)。
+在 ROG Zephyrus G16 上，实测补偿和正常退出为 **67% → 64% → 67%**。调光核心也通过了进程被强制结束后重新启动的恢复测试。另有 10,000 组模拟场景。实际长时间关屏、整机异常重启和不同手柄兼容性仍待更多验证。详见[使用说明与测试记录](使用说明.md)。
 
 ## 从源码构建
 
@@ -90,7 +102,7 @@ Set-Location Vesper
 .\tests.exe --probe
 ```
 
-构建脚本会生成图标、运行逻辑测试，并输出 Vesper.exe。最后一条命令只读检查内屏。带有 `-test.ps1` 后缀的硬件测试脚本会实际改变亮度，日常使用无需运行。
+可另行运行 `.\update-tests.ps1`，在隔离目录验证安装和回退。构建脚本会生成图标、运行逻辑测试，并输出 Vesper.exe。最后一条命令只读检查内屏。带有 `-test.ps1` 后缀的硬件测试脚本会实际改变亮度，日常使用无需运行。
 
 [亮度恢复与重试](worker.inl) · [调光算法](model.hpp) · [WMI 读写](panel.hpp) · [电源与输入处理](main.cpp) · [界面绘制](appearance.inl)
 
@@ -100,8 +112,8 @@ For OLED laptops, idle dimming reduces the time static content stays bright befo
 
 **Vesper is a portable Windows 11 screen dimmer for laptop displays.** It lowers real display brightness after inactivity and fades back in on input. Set separate dimming and recovery speeds, pause idle dimming during fullscreen games or videos, and optionally start in the system tray at sign-in.
 
-[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v2.0.3/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
+[Download for Windows x64](https://github.com/jackyzzh0099/Vesper/releases/download/v2.1.0/Vesper-Windows-x64.zip) · [Report a compatibility issue](https://github.com/jackyzzh0099/Vesper/issues/new)
 
-Version 2.0.3 adds visible video detection, customizable hotkeys, timed pauses and ambient light recovery independent of manual brightness. Video detection is best effort. Vesper uses native C++ and WMI without a dimming overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
+Version 2.1.0 downloads newer stable GitHub releases in the background and installs them on explicit tray exit or restart. Older versions require a manual upgrade. Ctrl + Shift + U locks the current brightness and restores ambient light control when pressed again. Video detection is best effort. Vesper uses native C++ and WMI without a dimming overlay. It requires one supported internal display. Adaptive brightness offset is experimental. External DDC/CI monitors are unsupported. The settings interface is currently in Chinese.
 
 遇到兼容性问题，欢迎在 [Issues](https://github.com/jackyzzh0099/Vesper/issues) 留下笔记本型号、Windows 版本、供电状态和复现步骤。请勿上传序列号或包含个人信息的完整系统日志。

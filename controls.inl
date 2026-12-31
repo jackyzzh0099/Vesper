@@ -38,7 +38,7 @@ void page(bool next){
     advanced=next;
     for(HWND h=GetWindow(win,GW_CHILD);h;h=GetWindow(h,GW_HWNDNEXT)){
         int id=GetDlgCtrlID(h);
-        if(id==120||id==121)continue;
+        if(id>=120&&id<=122)continue;
         ShowWindow(h,((id>=300)==advanced)?SW_SHOWNA:SW_HIDE);
     }
     SetWindowTextW(pageButton,advanced?L"返回基础设置":L"快捷键与场景");
@@ -107,7 +107,7 @@ void paintExtra(HDC dc){
     label(dc,46,123,160,L"全局快捷键",3);
     label(dc,207,123,386,L"点击输入框按新组合键，按退格键取消绑定",1,sub,DT_RIGHT);
     label(dc,46,162,260,L"强制调暗 / 恢复亮度");
-    label(dc,46,201,260,L"暂停 / 恢复接管");
+    label(dc,46,201,260,L"锁定亮度 / 解锁并测光");
     label(dc,46,240,350,flagTitle[0]);
     box(dc,24,291,592,143,26,surface,line);
     label(dc,46,302,300,flagTitle[5],3);
@@ -186,15 +186,15 @@ void changeMode(Action action){
     // Allow for a full-range fade plus sensor and readback time. A confirmed
     // result replaces this message in place and starts its own two-second hold.
     Tick timeout=4500+100000/std::min(cfg.down,cfg.up);
-    toast(control.mode==Mode::paused?L"正在交还 Windows 控制":control.mode==Mode::low?L"正在调暗":L"正在重新检测环境光",timeout);
+    toast(control.mode==Mode::locked?L"正在锁定亮度":control.mode==Mode::low?L"正在调暗":L"正在重新检测环境光",timeout);
 }
 void confirmed(int value){
     std::wstring text;
-    if(control.mode==Mode::paused){
-        text=L"已暂停亮度接管";
+    if(control.mode==Mode::locked){
+        text=L"亮度已锁定  "+std::to_wstring(value)+L"%";
         if(control.until)text+=control.until>clockMs()+3600000?L"  ·  3h":L"  ·  1h";
     }else{
-        text=control.mode==Mode::low?L"已强制调暗":(control.fromLow||control.recheck)?L"已恢复亮度":L"已恢复亮度接管";
+        text=control.mode==Mode::low?L"已强制调暗":(control.fromLow||control.recheck)?L"已恢复亮度":L"已解锁并恢复亮度";
         if(value>=0)text+=L"    "+std::to_wstring(value)+L"%";
     }
     toast(text);

@@ -14,6 +14,8 @@
 #include <atomic>
 #include <cstdio>
 #include "control.hpp"
+#include "version.h"
+#include "update-process.hpp"
 #include <vector>
 #include <map>
 #include "fullscreen.hpp"
@@ -159,6 +161,7 @@ DWORD WINAPI monitorScenes(void*){
     }
     RoUninitialize();return 0;
 }
+#include "power-lock.inl"
 #include "worker.inl"
 #include <cwctype>
 HINSTANCE inst;
@@ -173,6 +176,8 @@ double scale=1;
 int px(int n){return int(n*scale+.5);}
 extern bool advanced,flags[6];
 void paintExtra(HDC dc);
+void finish();
+#include "updates.inl"
 #include "appearance.inl"
 HWND child(const wchar_t* type,const wchar_t* name,DWORD styles,int id,int x,int y,int w,int h){
     HWND c=CreateWindowExW(0,type,name,WS_CHILD|WS_VISIBLE|WS_TABSTOP|styles,px(x),px(y),px(w),px(h),win,(HMENU)(INT_PTR)id,inst,nullptr);
@@ -200,6 +205,7 @@ void initUI(){
         for(int j=0;j<3;j++)child(L"BUTTON",choices[i][j],BS_OWNERDRAW,200+i*3+j,350+83*j,y,78,32);
     }
     apply=child(L"BUTTON",L"应用设置",BS_OWNERDRAW,120,480,662,134,40);
+    child(L"BUTTON",L"检查更新",BS_OWNERDRAW,122,24,662,126,40);
     initExtra();dirty=false;
 }
 bool checked(int i){return toggled[i];}
@@ -234,10 +240,10 @@ void applySettings(){
 void tray(DWORD action){
     NOTIFYICONDATAW d{};d.cbSize=sizeof d;d.hWnd=win;d.uID=1;d.uFlags=NIF_ICON|NIF_TIP|NIF_MESSAGE;
     d.hIcon=icon;d.uCallbackMessage=trayMsg;wcscpy(d.szTip,title);
-    if(control.mode==Mode::paused){
+    if(control.mode==Mode::locked){
         Tick t=clockMs(),minutes=control.until>t?(control.until-t+59999)/60000:0;
-        if(control.until)swprintf(d.szTip,128,L"暮序 · 暂停剩余 %llu 小时 %llu 分钟",minutes/60,minutes%60);
-        else wcscpy(d.szTip,L"暮序 · 已暂停接管");
+        if(control.until)swprintf(d.szTip,128,L"暮序 · 锁定剩余 %llu 小时 %llu 分钟",minutes/60,minutes%60);
+        else wcscpy(d.szTip,L"暮序 · 已锁定亮度");
     }else if(control.mode==Mode::low)wcscpy(d.szTip,L"暮序 · 已强制调暗");
     if(!Shell_NotifyIconW(action,&d)&&action==NIM_ADD)ShowWindow(win,SW_SHOW);
 }
@@ -253,6 +259,10 @@ void gameInput(HRAWINPUT h){
     alignas(RAWINPUT) BYTE buf[8192];UINT len=sizeof buf;
     if(GetRawInputData(h,RID_INPUT,buf,&len,sizeof(RAWINPUTHEADER))==UINT(-1))return;
     auto r=(RAWINPUT*)buf;
+    if(r->header.dwType==RIM_TYPEMOUSE){
+        const auto& mouse=r->data.mouse;
+        if(!(mouse.usFlags&MOUSE_MOVE_ABSOLUTE)&&!mouse.lLastX&&!mouse.lLastY&&!mouse.usButtonFlags)return;
+    }
     if(r->header.dwType==RIM_TYPEKEYBOARD||r->header.dwType==RIM_TYPEMOUSE){
         // No keys or coordinates are retained. Coalesce high-rate mouse reports.
         auto now=clockMs();
@@ -305,7 +315,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     }
     case WM_QUERYENDSESSION:{Lock lock;gate.ending=true;invalidateGate();return TRUE;}
     case WM_ENDSESSION:{
-        if(w){DestroyWindow(h);}
+        if(w){finish();if(worker)WaitForSingleObject(worker,1800);if(IsWindow(h))DestroyWindow(h);}
         else{Lock lock;gate.ending=false;invalidateGate();}
         return 0;
     }
@@ -315,6 +325,7 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
     case responseMsg:if(w==control.serial)confirmed(int(l));return 0;
     case WM_TIMER:
         if(w==2){DestroyWindow(h);return 0;}
+        updates::tick();if(exiting)return 0;
         if(control.expired(clockMs()))changeMode(Action::resume);
         else if(control.until){static Tick updated=0;if(clockMs()>=updated){tray(NIM_MODIFY);updated=clockMs()+15000;}}
         if(IsWindowVisible(h)){static const wchar_t* last=nullptr;if(last!=status.load()){last=status;InvalidateRect(h,nullptr,FALSE);}}
@@ -331,25 +342,29 @@ LRESULT CALLBACK windowProc(HWND h,UINT msg,WPARAM w,LPARAM l){
             for(int j=0;j<3;j++)if(auto b=GetDlgItem(win,200+(id-110)*3+j))InvalidateRect(b,nullptr,FALSE);
         }
         else if(id==121)page(!advanced);
+        else if(id==122){
+            if(updates::ready.tag.empty())updates::check(true);
+            else updates::install(true);
+        }
         else if(id>=300&&id<=305){flags[id-300]=!flags[id-300];dirty=true;InvalidateRect(GetDlgItem(win,id),nullptr,FALSE);}
         else if(id>=310&&id<=313&&HIWORD(w)==EN_CHANGE)dirty=true;
         else if(id>=402&&id<=404)changeMode(id==402?Action::hour:id==403?Action::threeHours:Action::resume);
         else if(id==405)changeMode(Action::recheck);
         else if(id==400)show();
-        else if(id==401)finish();
+        else if(id==401)updates::install(false);
         else if(id==IDCANCEL)ShowWindow(h,SW_HIDE);
         InvalidateRect(h,nullptr,FALSE);return 0;
     }
     case trayMsg:
-        if(l==WM_LBUTTONUP)show();
+        if(l==WM_LBUTTONUP||l==NIN_BALLOONUSERCLICK)show();
         if(l==WM_RBUTTONUP){
             HMENU menu=CreatePopupMenu();AppendMenuW(menu,MF_STRING,400,L"打开设置");
             AppendMenuW(menu,MF_SEPARATOR,0,nullptr);
-            AppendMenuW(menu,MF_STRING,402,L"暂停1h");
-            AppendMenuW(menu,MF_STRING,403,L"暂停3h");
-            AppendMenuW(menu,MF_STRING|(control.mode==Mode::paused?0:MF_GRAYED),404,L"恢复");
+            AppendMenuW(menu,MF_STRING,402,L"锁定 1 小时");
+            AppendMenuW(menu,MF_STRING,403,L"锁定 3 小时");
+            AppendMenuW(menu,MF_STRING|(control.mode==Mode::locked?0:MF_GRAYED),404,L"解锁并重新测光");
             AppendMenuW(menu,MF_STRING,405,L"按环境光恢复");
-            AppendMenuW(menu,MF_SEPARATOR,0,nullptr);AppendMenuW(menu,MF_STRING,401,L"彻底退出");
+            AppendMenuW(menu,MF_SEPARATOR,0,nullptr);AppendMenuW(menu,MF_STRING,401,updates::ready.tag.empty()?L"彻底退出":L"退出并安装更新");
             POINT pt;GetCursorPos(&pt);SetForegroundWindow(h);
             TrackPopupMenu(menu,TPM_RIGHTBUTTON,pt.x,pt.y,0,h,nullptr);DestroyMenu(menu);PostMessageW(h,WM_NULL,0,0);
         }return 0;
@@ -401,6 +416,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     }
     if(!worker&&!preview)status=L"无法注册系统通知或启动后台 · 调光已停用";
     if(preview)EnableWindow(apply,FALSE);
+    updates::nextCheck=clockMs()+30000;
     tray(NIM_ADD);SetTimer(win,1,1000,nullptr);
     if(wcscmp(args,L"--tray"))ShowWindow(win,SW_SHOW);
     MSG msg;while(GetMessageW(&msg,nullptr,0,0)>0){

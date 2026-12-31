@@ -25,5 +25,6 @@ if($LASTEXITCODE){throw 'power tests failed'}
 g++ -std=c++20 -Os -Wall -Wextra -ffunction-sections -fdata-sections -static -s -municode -mwindows main.cpp light.o '-Wl,--gc-sections' -o Vesper.exe -lwbemuuid -lole32 -loleaut32 -ldwmapi -lwtsapi32 -lpowrprof -lshell32 -ladvapi32 -luuid -lgdi32 -lcomctl32 -lruntimeobject -lpdh
 if($LASTEXITCODE){throw 'build failed'}
 Get-Item Vesper.exe | Select-Object FullName,Length
+# Run .\update-tests.ps1 separately for isolated updater installation/rollback tests.
 
 # g++ -std=c++20 -Os -Wall -Wextra -ffunction-sections -fdata-sections -static -s diagnose.cpp -o diagnose.exe -lwbemuuid -lole32 -loleaut32 -ldwmapi -lwtsapi32 -lpowrprof -lshell32 -ladvapi32 -luuid -lgdi32 -lcomctl32 -lruntimeobject -lpdh -DUNICODE

@@ -32,7 +32,7 @@ Record journal{};
 enum Scenario {normal, delayedRead, readError, writeError, missedWrite, manual, earlyInput, screenOff, fullscreen, exitWhileDim};
 Scenario test;
 Tick clockMs(){return now;}
-Tick idleTime(Tick t){Tick input=test==earlyInput?61500:65000;return t<input?t:t-input;}
+Tick idleTime(Tick t){Tick input=test==earlyInput?61500:test==manual?64200:65000;return t<input?t:t-input;}
 bool desktop(){return true;}
 bool adaptive(){return false;}
 Control control;
@@ -79,6 +79,7 @@ struct Panel {
         value=b;minimum=std::min(minimum,b);return true;
     }
 };
+#include "fake-power.hpp"
 #include "worker.inl"
 void check(Scenario s){
     now=0;test=s;value=minimum=67;

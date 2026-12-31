@@ -66,17 +66,22 @@ void paint(){
     card(dc,570,74,L"\uE7E8",L"开机自启动");
     label(dc,90,601,450,L"登录后自动在系统托盘运行",1,sub);
     }
-    label(dc,28,666,310,dirty?L"有尚未应用的更改":L"关闭窗口后，暮序会继续在托盘运行",1,dirty?accent:sub);
+    label(dc,162,666,180,dirty?L"有尚未应用的更改":updates::hint.c_str(),1,dirty?accent:sub);
     BitBlt(dest,0,0,r.right,r.bottom,dc,0,0,SRCCOPY);
     SelectObject(dc,old);DeleteObject(bm);DeleteDC(dc);EndPaint(win,&ps);
 }
 const wchar_t* presets[]={L"60",L"600",L"3600",L"5",L"10",L"20",L"0.010",L"0.020",L"0.060",L"0.100",L"0.200",L"0.400",L"-0.5",L"0",L"0.5"};
 LRESULT drawControl(DRAWITEMSTRUCT* d){
     auto dc=d->hDC;int id=int(d->CtlID);
-    auto fill=CreateSolidBrush(id==120||id==121?bg:surface);
+    auto fill=CreateSolidBrush(id>=120&&id<=122?bg:surface);
     FillRect(dc,&d->rcItem,fill);DeleteObject(fill);
     bool press=d->itemState&ODS_SELECTED;
-    if(id==121){
+    if(id==122){
+        wchar_t text[40]{};GetWindowTextW(d->hwndItem,text,40);
+        bool ready=!updates::ready.tag.empty();
+        box(dc,0,0,126,40,16,press?field:ready?RGB(61,53,89):chip,ready?accent:line);
+        label(dc,0,4,126,text,4,ready?accent:ink,DT_CENTER);
+    }else if(id==121){
         box(dc,0,0,124,40,16,press?field:chip,line);
         label(dc,0,4,124,advanced?L"返回基础设置":L"快捷键与场景",4,accent,DT_CENTER);
     }else if((id>=101&&id<=103)||(id>=300&&id<=305)){

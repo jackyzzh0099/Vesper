@@ -81,7 +81,7 @@ void verifyControls(){
         x.accept(float(i%1300),1+i%100,i%3==0);
         int b=x.level(i%101);assert(b>=0&&b<=100);
     }
-    puts("PASS: hotkey validation, timed pauses, ambient hysteresis, sensor bounds");
+    puts("PASS: hotkey validation, timed locks, ambient hysteresis, sensor bounds");
 }
 // Create only our own off-screen settings window. No real hotkeys, tray or panel.
 void verifyPage(){
@@ -93,10 +93,11 @@ void verifyPage(){
  inputBrush=CreateSolidBrush(field);initUI();
  assert(chords[0]&&chords[1]&&luxInputs[1]);
  ShowWindow(win,SW_SHOWNA);UpdateWindow(win);
- assert(IsWindowVisible(edit[0])&&!IsWindowVisible(chords[0]));
+ assert(IsWindowVisible(edit[0])&&!IsWindowVisible(chords[0])&&IsWindowVisible(GetDlgItem(win,122)));
 
  SendMessageW(win,WM_COMMAND,121,0);UpdateWindow(win);
- assert(!IsWindowVisible(edit[0])&&IsWindowVisible(chords[1]));
+ assert(!IsWindowVisible(edit[0])&&IsWindowVisible(chords[1])&&IsWindowVisible(GetDlgItem(win,122)));
+ SendMessageW(win,WM_COMMAND,122,0);assert(!updates::helper.process);
 
  assert(SendMessageW(chords[0],HKM_GETHOTKEY,0,0)==0x34c);
  Options o;assert(readExtra(o));assert(o.low==0x34c&&o.pause==0x355&&o.percent==25&&o.interval==1000);
@@ -105,7 +106,60 @@ void verifyPage(){
  SendMessageW(win,WM_CLOSE,0,0);assert(!IsWindowVisible(win));
  puts("PASS: UI pages, custom keys, defaults, threshold, protection toggle, close to tray");
 }
+struct PlanTest {
+    GUID current{1,0,0,{}};
+    DWORD settings[2][4]{{1,0,180,75},{0,1,60,0}};
+    int refuse=-1,applied=0;
+    bool recorded=false,denySave=false,denyApply=false;
+    LockSnapshot snapshot{};
+    bool loadSnapshot(LockSnapshot& s){s=snapshot;return recorded;}
+    bool saveSnapshot(const LockSnapshot& s){
+        if(denySave)return false;
+        snapshot=s;return recorded=true;
+    }
+    bool clearSnapshot(){recorded=false;return true;}
+    bool active(GUID& id){id=current;return true;}
+    bool read(GUID& id,int i,DWORD& v){v=settings[id.Data1-1][i];return true;}
+    bool write(GUID& id,int i,DWORD v){
+        assert(recorded&&snapshot.plan==id);
+        if(i==refuse)return false;
+        settings[id.Data1-1][i]=v;return true;
+    }
+    bool apply(GUID& id){assert(current==id);applied++;return !denyApply;}
+};
+void verifyLock(){
+    PlanGuard<PlanTest> guard{};
+    auto& io=guard.io;
+    PlanTest original;
+    auto restored=[&]{return !memcmp(io.settings,original.settings,sizeof io.settings);};
+    io.denySave=true;
+    assert(!guard.hold()&&restored()&&!io.recorded);
+    io.denySave=false;io.refuse=2;
+    assert(!guard.hold()&&restored()&&!io.recorded);
+    io.refuse=-1;io.denyApply=true;
+    assert(!guard.hold()&&restored()&&io.recorded);
+    io.denyApply=false;
+    assert(guard.release()&&!io.recorded);
+    assert(guard.hold()&&io.recorded);
+    for(auto v:io.settings[0])assert(v==0);
+    int applied=io.applied;
+    assert(guard.hold()&&io.applied==applied);
+    io.current.Data1=2;
+    assert(guard.hold()&&io.applied==applied+1);
+    assert(!memcmp(io.settings[0],original.settings[0],sizeof io.settings[0]));
+    for(auto v:io.settings[1])assert(v==0);
+    io.refuse=1;assert(!guard.release()&&io.recorded);
+    io.refuse=-1;
+    PlanGuard<PlanTest> restarted{io};
+    assert(restarted.recover()&&!restarted.io.recorded);
+    assert(!memcmp(restarted.io.settings,original.settings,sizeof io.settings));
+    assert(guard.release()&&restored());
+    assert(guard.hold());io.settings[1][2]=30;
+    assert(guard.release()&&io.settings[1][2]==30);
+    puts("PASS: lock AC/DC, scheme change, write/apply rollback, restart recovery, external edit");
+}
 int main(){
+    verifyLock();
     WTSINFOEXW info{};info.Level=1;
     auto& state=info.Data.WTSInfoExLevel1;state.SessionId=4;state.SessionState=WTSActive;
     state.SessionFlags=WTS_SESSIONSTATE_LOCK;
